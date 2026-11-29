@@ -17,6 +17,7 @@ class FosterReturn(BaseModel):
 
 def hand_over(conn, placement, transfer):
     row = offers.find(conn, placement, lock=True)
+    offers.require_single_placement(row)
     if row["status"] != "accepted":
         raise DomainError(409, "Accepted household confirmation required")
     if transfer.home_witness != row["home_confirmation"] or transfer.home_witness == transfer.center_witness:
@@ -33,6 +34,7 @@ def hand_over(conn, placement, transfer):
 
 def receive_back(conn, placement, note, receiver):
     row = offers.find(conn, placement, lock=True)
+    offers.require_single_placement(row)
     if row["status"] != "handed_over":
         raise DomainError(409, "Return requires an existing handoff receipt")
     receipt = conn.execute(

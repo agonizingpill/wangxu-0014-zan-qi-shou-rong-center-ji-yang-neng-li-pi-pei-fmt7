@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from core.errors import DomainError
-from domain import eligibility, homes, intake, reviews
+from domain import eligibility, homes, intake, litter, reviews
 
 
 class Offer(BaseModel):
@@ -26,10 +26,17 @@ def find(conn, placement, *, lock=False):
     return row
 
 
+def require_single_placement(row):
+    if row["litter_offer"] is not None:
+        raise DomainError(409, "Placement belongs to a litter offer; use the litter desk endpoints")
+
+
 def create(conn, offer, coordinator):
     animal = intake.find(conn, offer.animal, lock=True)
     if animal["status"] != "available":
         raise DomainError(409, "Animal already has a placement")
+    if litter.animal_litter(conn, offer.animal) is not None:
+        raise DomainError(409, "Animal belongs to a litter and must be offered with its mate")
     home = homes.find(conn, offer.home)
     eligibility.require_eligible(animal, home)
     reviews.require_recommendation(conn, offer.review, offer.animal, offer.home)
@@ -41,6 +48,7 @@ def create(conn, offer, coordinator):
 
 def reply(conn, placement_id, response):
     row = find(conn, placement_id, lock=True)
+    require_single_placement(row)
     if row["status"] != "offered":
         raise DomainError(409, "Placement offer already answered")
     if response.decision == "declined":

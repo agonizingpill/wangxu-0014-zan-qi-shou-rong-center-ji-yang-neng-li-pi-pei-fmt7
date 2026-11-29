@@ -9,6 +9,8 @@ def seed(conn):
             [
                 ("CAT-TAO", "cat", 4.8, 5, True, "2026-11-23"),
                 ("CAT-MEI", "cat", 5.3, 4, True, "2026-11-24"),
+                ("CAT-YU", "cat", 3.2, 3, False, "2026-11-26"),
+                ("CAT-YE", "cat", 3.5, 3, False, "2026-11-26"),
                 ("DOG-GU", "dog", 17, 8, False, "2026-11-25"),
             ],
         )
@@ -44,3 +46,15 @@ def seed(conn):
             "ON CONFLICT DO NOTHING",
             examples,
         )
+        # 同窝幼猫 CAT-YU / CAT-YE 登记为一个整窝（已存在则跳过）。
+        cursor.execute(
+            "INSERT INTO litters DEFAULT VALUES "
+            "WHERE NOT EXISTS (SELECT 1 FROM litter_members WHERE animal IN ('CAT-YU','CAT-YE')) "
+            "RETURNING id"
+        )
+        new_litter = cursor.fetchone()
+        if new_litter is not None:
+            cursor.executemany(
+                "INSERT INTO litter_members(litter,animal,ordinal) VALUES (%s,%s,%s)",
+                [(new_litter[0], "CAT-YU", 1), (new_litter[0], "CAT-YE", 2)],
+            )
